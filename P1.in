@@ -1,0 +1,159 @@
+go atlas
+
+# ============================================================
+# SOI TFET with N+ source pocket, SiO2/TiO2 gate stack and
+# biomolecule cavity -- built from the hand-drawn diagram
+# Units: microns (1 nm = 0.001 um). y increases DOWNWARD.
+#
+# LABELLED in diagram
+#   Source p+ 1e20, 30 nm | Channel n 1e16, 40 nm | Drain n+ 1e18, 30 nm
+#   Si film 20 nm | SiO2 2 nm | N+ pocket 1e19, 8 nm x 3 nm
+#   Gate workfunction 4.26 eV | Gate over pocket + channel
+# READ FROM DRAWING PROPORTIONS (not labelled)
+#   Cavity / TiO2 thickness ~3 nm, gate metal ~2 nm, BOX ~15 nm
+#
+# x (nm): Source 0-30 | Channel 30-70 | Drain 70-100
+# y (nm): Gate 0-2 | Cavity/TiO2 2-5 | SiO2 5-7
+#         Si film 7-27 | BOX 27-42 | Substrate 42-52
+# Pocket: x 22-30, y 7-10 | Cavity: x 22-30 | TiO2: x 30-70
+# ============================================================
+
+# biomolecule dielectric constant (1 = empty cavity)
+set kbio=5.0
+# interface charge, cm^-2 (0 = neutral)
+set qbio=-1.57e14
+set vd=1.0
+set vgmax=2.0
+set tag=k5_qneg
+
+# ---- Current-scaling knobs (target Ion ~ 1e-6 A) -----------
+# Atlas 2D current is per unit device width. Ion scales linearly with wdev.
+# Run once, read Ion, then set wdev = 1e-6 / Ion (at wdev=1).
+# device width in um (default Atlas width = 1 um)
+set wdev=1.0
+# BBT tunnelling effective masses (units of m0): lower -> higher tunnel current
+set me_t=0.15
+set mh_t=0.25
+
+#Section 1: Defining the Mesh
+mesh space.mult=1.0 width=$"wdev"
+
+x.mesh loc=0.000 spac=0.005
+x.mesh loc=0.018 spac=0.002
+x.mesh loc=0.022 spac=0.0005
+x.mesh loc=0.027 spac=0.0003
+x.mesh loc=0.030 spac=0.0002
+x.mesh loc=0.033 spac=0.0003
+x.mesh loc=0.040 spac=0.001
+x.mesh loc=0.060 spac=0.002
+x.mesh loc=0.070 spac=0.0005
+x.mesh loc=0.075 spac=0.001
+x.mesh loc=0.100 spac=0.005
+
+# Define the y coordinates
+y.mesh loc=0.000 spac=0.001
+y.mesh loc=0.002 spac=0.001
+y.mesh loc=0.005 spac=0.0005
+y.mesh loc=0.007 spac=0.0003
+y.mesh loc=0.010 spac=0.0005
+y.mesh loc=0.027 spac=0.001
+y.mesh loc=0.042 spac=0.005
+y.mesh loc=0.052 spac=0.005
+
+qtx.mesh loc=0.018 spac=0.0005
+qtx.mesh loc=0.022 spac=0.0003
+qtx.mesh loc=0.030 spac=0.0002
+qtx.mesh loc=0.040 spac=0.001
+
+qty.mesh loc=0.007 spac=0.001
+qty.mesh loc=0.027 spac=0.002
+
+
+#Section 2: Defining the regions
+#
+region num=1 x.min=0.00 x.max=0.100 y.min=0.0 y.max=0.052 material=air
+
+# Silicon film (20 nm)
+# p+ source
+region num=2 x.min=0.000 x.max=0.022 y.min=0.007 y.max=0.027 material=silicon
+# p+ source below pocket
+region num=3 x.min=0.022 x.max=0.030 y.min=0.010 y.max=0.027 material=silicon
+# N+ pocket (8 x 3 nm)
+region num=4 x.min=0.022 x.max=0.030 y.min=0.007 y.max=0.010 material=silicon
+# n channel (40 nm)
+region num=5 x.min=0.030 x.max=0.070 y.min=0.007 y.max=0.027 material=silicon
+# n+ drain (30 nm)
+region num=6 x.min=0.070 x.max=0.100 y.min=0.007 y.max=0.027 material=silicon
+
+# Gate stack
+# 2 nm SiO2
+region num=7 x.min=0.022 x.max=0.070 y.min=0.005 y.max=0.007 material=SiO2
+# cavity
+region num=8 x.min=0.022 x.max=0.030 y.min=0.002 y.max=0.005 user.material=biomolecule
+#region num=8 x.min=0.022 x.max=0.030 y.min=0.002 y.max=0.005 material=air
+region num=9 x.min=0.030 x.max=0.070 y.min=0.002 y.max=0.005 material=TiO2
+
+# BOX and substrate
+region num=10 x.min=0.0 x.max=0.100 y.min=0.027 y.max=0.042 material=SiO2
+region num=11 x.min=0.0 x.max=0.100 y.min=0.042 y.max=0.052 material=silicon
+
+
+electrode name=gate x.min=0.022 x.max=0.070 y.min=0.0 y.max=0.002
+
+electrode name=source x.min=0.0 x.max=0.000 y.min=0.007 y.max=0.027
+electrode name=drain x.min=0.100 x.max=0.100 y.min=0.007 y.max=0.027
+electrode name=substrate x.min=0.0 x.max=0.100 y.min=0.052 y.max=0.052
+
+doping uniform conc=1e20 p.type reg=2
+doping uniform conc=1e20 p.type reg=3
+doping uniform conc=1e19 n.type reg=4
+doping uniform conc=1e16 n.type reg=5
+doping uniform conc=1e18 n.type reg=6
+doping uniform conc=1e15 p.type reg=11
+
+material material=biomolecule user.group=INSULATOR user.default=SIO2 permittivity=$"kbio"
+material material=TiO2 permittivity=80
+material material=silicon taun0=1e-7 taup0=1e-7 me.tunnel=$"me_t" mh.tunnel=$"mh_t"
+
+contact name=gate workfunction=4.26
+
+interface intmaterial="biomolecule/SiO2" charge=$"qbio"
+#interface intmaterial="air/SiO2" charge=0
+
+
+models srh auger conmob fldmob bgn fermi bbt.nonlocal qtunn.dir=1 print
+models bbt.reverse
+output val.band con.band u.bbt charge e.lines band.param
+
+method newton maxtrap=10 carriers=2
+
+solve init
+solve prev
+
+solve vsource=0
+solve vsubstrate=0
+solve vdrain=0.1
+solve vdrain=0.25
+solve vdrain=0.5
+solve vdrain=$"vd"
+
+log outfile=tfet_$"tag".log
+solve name=gate vgate=0 vfinal=$"vgmax" vstep=0.05
+save outf=tfet_$"tag".str
+tonyplot tfet_$"tag".log
+tonyplot tfet_$"tag".str
+
+#Threshold voltage extraction
+extract init inf="tfet_$"tag".log"
+extract name="vt" (xintercept(maxslope(curve(abs(v."GATE"),abs(i."DRAIN")))) - abs(ave(v."DRAIN"))/2.0)
+
+#SS extraction
+extract init inf="tfet_$"tag".log"
+extract name="subvt" 1.0/slope(maxslope(curve(abs(v."gate"),log10(abs(i."drain")))))
+
+#Ion and Ioff
+extract init inf="tfet_$"tag".log"
+extract name="Ion" max(abs(i."drain"))
+extract name="Ioff" y.val from curve(abs(v."gate"),abs(i."drain")) where x.val=0.0
+
+quit
