@@ -1,0 +1,157 @@
+go atlas
+# HE4 scenario study: original 3 nm SOI TFET, fixed Group D quantum mesh.
+# 327 pM scenario: undifferentiated subgroup average in cited paper
+# Units: microns; qbio in elementary charges/cm^2.
+# Scenario charge magnitudes are from Bhattacharyya, De and Chanda,
+# IEEE Transactions on Nanotechnology 22 (2023), Table V, DOI:
+# 10.1109/TNANO.2023.3272926. Article's m^-2 values divided by 1e4.
+# Negative sign applied for HE4 in the paper's modeled conditions.
+# kbio=5 is our fixed effective dielectric assumption, not measured HE4.
+# Charge transfer to this different 3 nm architecture is an assumption:
+# no calibrated concentration-to-surface-density relation or diagnosis.
+# Geometry/meshes/material models are identical to cavity-study 3 nm.
+#
+# biomolecule dielectric constant (1 = empty cavity)
+set kbio=5.0
+# interface charge, cm^-2 (0 = neutral)
+set qbio=-8.862e10
+set vd=1.0
+set vgmax=2.0
+set tag=he4_3nm_D_04_327pM
+
+# Fixed device width, keep identical in every run.
+# device width in um (default Atlas width = 1 um)
+set wdev=1.0
+# BBT tunnelling effective masses (units of m0): lower -> higher tunnel current
+set me_t=0.15
+set mh_t=0.25
+
+#Section 1: Defining the Mesh
+mesh space.mult=1.0 width=$"wdev"
+
+x.mesh loc=0.000 spac=0.005
+x.mesh loc=0.018 spac=0.002
+x.mesh loc=0.022 spac=0.0005
+x.mesh loc=0.027 spac=0.0003
+x.mesh loc=0.030 spac=0.0002
+x.mesh loc=0.033 spac=0.0003
+x.mesh loc=0.040 spac=0.001
+x.mesh loc=0.060 spac=0.002
+x.mesh loc=0.070 spac=0.0005
+x.mesh loc=0.075 spac=0.001
+x.mesh loc=0.100 spac=0.005
+
+# Define the y coordinates
+y.mesh loc=0.000 spac=0.001
+y.mesh loc=0.002 spac=0.001
+y.mesh loc=0.005 spac=0.0005
+y.mesh loc=0.007 spac=0.0003
+y.mesh loc=0.010 spac=0.0005
+y.mesh loc=0.027 spac=0.001
+y.mesh loc=0.042 spac=0.005
+y.mesh loc=0.052 spac=0.005
+
+qtx.mesh loc=0.018 spac=0.000125
+qtx.mesh loc=0.022 spac=0.000075
+qtx.mesh loc=0.030 spac=0.000050
+qtx.mesh loc=0.040 spac=0.000250
+
+qty.mesh loc=0.007 spac=0.000250
+qty.mesh loc=0.027 spac=0.002000
+
+
+#Section 2: Defining the regions
+#
+region num=1 x.min=0.00 x.max=0.100 y.min=0.000 y.max=0.052 material=air
+
+# Silicon film (20 nm)
+# p+ source
+region num=2 x.min=0.000 x.max=0.022 y.min=0.007 y.max=0.027 material=silicon
+# p+ source below pocket
+region num=3 x.min=0.022 x.max=0.030 y.min=0.010 y.max=0.027 material=silicon
+# N+ pocket (8 x 3 nm)
+region num=4 x.min=0.022 x.max=0.030 y.min=0.007 y.max=0.010 material=silicon
+# n channel (40 nm)
+region num=5 x.min=0.030 x.max=0.070 y.min=0.007 y.max=0.027 material=silicon
+# n+ drain (30 nm)
+region num=6 x.min=0.070 x.max=0.100 y.min=0.007 y.max=0.027 material=silicon
+
+# Gate stack
+# 2 nm SiO2
+region num=7 x.min=0.022 x.max=0.070 y.min=0.005 y.max=0.007 material=SiO2
+# cavity
+region num=8 x.min=0.022 x.max=0.030 y.min=0.002 y.max=0.005 user.material=biomolecule
+#region num=8 x.min=0.022 x.max=0.030 y.min=0.002 y.max=0.005 material=air
+region num=9 x.min=0.030 x.max=0.070 y.min=0.002 y.max=0.005 material=TiO2
+
+# BOX and substrate
+region num=10 x.min=0.0 x.max=0.100 y.min=0.027 y.max=0.042 material=SiO2
+region num=11 x.min=0.0 x.max=0.100 y.min=0.042 y.max=0.052 material=silicon
+
+
+electrode name=gate x.min=0.022 x.max=0.070 y.min=0.000 y.max=0.002
+
+electrode name=source x.min=0.0 x.max=0.000 y.min=0.007 y.max=0.027
+electrode name=drain x.min=0.100 x.max=0.100 y.min=0.007 y.max=0.027
+electrode name=substrate x.min=0.0 x.max=0.100 y.min=0.052 y.max=0.052
+
+doping uniform conc=1e20 p.type reg=2
+doping uniform conc=1e20 p.type reg=3
+doping uniform conc=1e19 n.type reg=4
+doping uniform conc=1e16 n.type reg=5
+doping uniform conc=1e18 n.type reg=6
+doping uniform conc=1e15 p.type reg=11
+
+material material=biomolecule user.group=INSULATOR user.default=SIO2 permittivity=$"kbio"
+material material=TiO2 permittivity=80
+material material=silicon taun0=1e-7 taup0=1e-7 me.tunnel=$"me_t" mh.tunnel=$"mh_t"
+
+contact name=gate workfunction=4.26
+
+interface intmaterial="biomolecule/SiO2" charge=$"qbio"
+#interface intmaterial="air/SiO2" charge=0
+
+
+models srh auger conmob fldmob bgn fermi bbt.nonlocal qtunn.dir=1 print
+models bbt.reverse
+output val.band con.band u.bbt charge e.lines band.param
+
+# Initialization and gradual drain ramp (same strategy in every HE4 deck)
+method gummel newton carriers=2 gumits=500 itlimit=50 trap maxtrap=10
+solve init
+save outf=tfet_he4_3nm_D_04_327pM_init.str
+
+method newton carriers=2 itlimit=50 trap maxtrap=10
+solve prev
+solve vsource=0
+solve vsubstrate=0
+solve vdrain=0.001
+solve vdrain=0.005
+solve vdrain=0.01
+solve vdrain=0.025
+solve vdrain=0.05
+solve vdrain=0.1
+solve name=drain vstep=0.05 vfinal=$"vd"
+
+log outfile=tfet_he4_3nm_D_04_327pM.log
+solve vgate=0
+solve name=gate vstep=0.01 vfinal=$"vgmax"
+log off
+save outf=tfet_he4_3nm_D_04_327pM.str
+tonyplot tfet_he4_3nm_D_04_327pM.log
+tonyplot tfet_he4_3nm_D_04_327pM.str
+
+#Threshold voltage extraction
+extract init inf="tfet_he4_3nm_D_04_327pM.log"
+extract name="vt" (xintercept(maxslope(curve(abs(v."GATE"),abs(i."DRAIN")))) - abs(ave(v."DRAIN"))/2.0)
+
+#SS extraction
+extract init inf="tfet_he4_3nm_D_04_327pM.log"
+extract name="subvt" 1.0/slope(maxslope(curve(abs(v."gate"),log10(abs(i."drain")))))
+
+#Ion and Ioff
+extract init inf="tfet_he4_3nm_D_04_327pM.log"
+extract name="Ion" max(abs(i."drain"))
+extract name="Ioff" y.val from curve(abs(v."gate"),abs(i."drain")) where x.val=0.0
+
+quit
