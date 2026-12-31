@@ -1,0 +1,7 @@
+deck,scenario,concentration_pmol_per_L,kbio_assumed,qbio_e_per_cm2,status
+HE4_3nm_D_00_air.in,"Unloaded, air-equivalent cavity; not zero-concentration serum",,1.0,0,control
+HE4_3nm_D_01_neutral.in,Dielectric-matched control; zero assigned interface charge,,5.0,0,control
+HE4_3nm_D_02_74pM.in,74 pM scenario: mucinous subgroup average in cited paper,74,5.0,-2.005e10,"literature-equivalent scenario, not calibrated"
+HE4_3nm_D_03_165pM.in,165 pM scenario: endometrioid subgroup average in cited paper,165,5.0,-4.472e10,"literature-equivalent scenario, not calibrated"
+HE4_3nm_D_04_327pM.in,327 pM scenario: undifferentiated subgroup average in cited paper,327,5.0,-8.862e10,"literature-equivalent scenario, not calibrated"
+HE4_3nm_D_05_386pM.in,386 pM scenario: serous subgroup average in cited paper,386,5.0,-1.0461e11,"literature-equivalent scenario, not calibrated"

@@ -1,0 +1,110 @@
+go atlas
+# SOI TFET, 6 nm cavity and TiO2, 8 x 3 nm source pocket. Units: um.
+set kbio=5.0
+set qbio=-1.57e14
+set vd=1.0
+set vgmax=2.0
+set tag=tfet_d_6nm_bio
+set wdev=1.0
+set me_t=0.15
+set mh_t=0.25
+
+mesh space.mult=1.0 width=$"wdev"
+x.mesh loc=0 spac=0.005
+x.mesh loc=0.018 spac=0.002
+x.mesh loc=0.022 spac=0.0005
+x.mesh loc=0.027 spac=0.0003
+x.mesh loc=0.03 spac=0.0002
+x.mesh loc=0.033 spac=0.0003
+x.mesh loc=0.04 spac=0.001
+x.mesh loc=0.06 spac=0.002
+x.mesh loc=0.07 spac=0.0005
+x.mesh loc=0.075 spac=0.001
+x.mesh loc=0.1 spac=0.005
+
+y.mesh loc=0 spac=0.001
+y.mesh loc=0.002 spac=0.001
+y.mesh loc=0.008 spac=0.0005
+y.mesh loc=0.01 spac=0.0003
+y.mesh loc=0.013 spac=0.0005
+y.mesh loc=0.03 spac=0.001
+y.mesh loc=0.045 spac=0.005
+y.mesh loc=0.055 spac=0.005
+
+qtx.mesh loc=0.018 spac=0.000125
+qtx.mesh loc=0.022 spac=0.000075
+qtx.mesh loc=0.030 spac=0.000050
+qtx.mesh loc=0.040 spac=0.000250
+
+qty.mesh loc=0.010 spac=0.000250
+qty.mesh loc=0.030 spac=0.002000
+
+region num=1 x.min=0 x.max=0.1 y.min=0 y.max=0.055 material=air
+region num=2 x.min=0 x.max=0.022 y.min=0.01 y.max=0.03 material=silicon
+region num=3 x.min=0.022 x.max=0.03 y.min=0.013 y.max=0.03 material=silicon
+region num=4 x.min=0.022 x.max=0.03 y.min=0.01 y.max=0.013 material=silicon
+region num=5 x.min=0.03 x.max=0.07 y.min=0.01 y.max=0.03 material=silicon
+region num=6 x.min=0.07 x.max=0.1 y.min=0.01 y.max=0.03 material=silicon
+region num=7 x.min=0.022 x.max=0.07 y.min=0.008 y.max=0.01 material=SiO2
+region num=8 x.min=0.022 x.max=0.03 y.min=0.002 y.max=0.008 user.material=biomolecule
+region num=9 x.min=0.03 x.max=0.07 y.min=0.002 y.max=0.008 material=TiO2
+region num=10 x.min=0 x.max=0.1 y.min=0.03 y.max=0.045 material=SiO2
+region num=11 x.min=0 x.max=0.1 y.min=0.045 y.max=0.055 material=silicon
+
+electrode name=gate x.min=0.022 x.max=0.070 y.min=0.0 y.max=0.002
+electrode name=source x.min=0.0 x.max=0.0 y.min=0.010 y.max=0.030
+electrode name=drain x.min=0.100 x.max=0.100 y.min=0.010 y.max=0.030
+electrode name=substrate x.min=0 x.max=0.100 y.min=0.055 y.max=0.055
+
+doping uniform conc=1e20 p.type reg=2
+doping uniform conc=1e20 p.type reg=3
+doping uniform conc=1e19 n.type reg=4
+doping uniform conc=1e16 n.type reg=5
+doping uniform conc=1e18 n.type reg=6
+doping uniform conc=1e15 p.type reg=11
+
+material material=biomolecule user.group=INSULATOR user.default=SIO2 permittivity=$"kbio"
+material material=TiO2 permittivity=80
+material material=silicon taun0=1e-7 taup0=1e-7 me.tunnel=$"me_t" mh.tunnel=$"mh_t"
+contact name=gate workfunction=4.26
+interface intmaterial="biomolecule/SiO2" charge=$"qbio"
+models srh auger conmob fldmob bgn fermi bbt.nonlocal qtunn.dir=1 print
+models bbt.reverse
+output val.band con.band u.bbt charge e.lines band.param
+
+# Equilibrium with all terminals at zero
+method gummel newton carriers=2 gumits=500 itlimit=50 trap maxtrap=15
+solve init
+save outf=tfet_$"tag"_eq.str
+
+method newton carriers=2 itlimit=50 trap maxtrap=15
+solve prev
+# Separate drain ramp from transfer data
+log outfile=tfet_$"tag"_drain.log
+solve vdrain=0.001
+solve vdrain=0.005
+solve vdrain=0.01
+solve vdrain=0.025
+solve vdrain=0.05
+solve vdrain=0.1
+solve name=drain vstep=0.05 vfinal=$"vd"
+log off
+save outf=tfet_$"tag"_vd.str
+
+log outfile=tfet_$"tag".log
+solve vgate=0
+solve name=gate vstep=0.01 vfinal=$"vgmax"
+log off
+save outf=tfet_$"tag".str
+
+extract init inf="tfet_$"tag".log"
+extract name="Ion" max(abs(i."drain"))
+extract name="Ioff" y.val from curve(abs(v."gate"),abs(i."drain")) where x.val=0.0
+extract name="Ion_Ioff" $"Ion"/$"Ioff"
+extract name="subvt" 1.0/slope(maxslope(curve(abs(v."gate"),log10(abs(i."drain")))))
+extract name="SS_mV_dec" 1000.0*$"subvt"
+extract name="vt" (xintercept(maxslope(curve(abs(v."gate"),abs(i."drain")))) - abs(ave(v."drain"))/2.0)
+
+tonyplot tfet_$"tag".log
+tonyplot tfet_$"tag".str
+quit
